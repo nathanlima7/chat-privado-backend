@@ -1,0 +1,19 @@
+# Netlify — só a pasta public/ (o site/PWA)
+# No Netlify: Add new site > Import an existing project > conecte o repositório.
+#   Build command: (deixe vazio — não há build)
+#   Publish directory: public
+# Ou use este arquivo: o Netlify lê o netlify.toml na raiz do repositório.
+[build]
+  publish = "public"
+
+# A página em si nunca pode ser cacheada como conversa:
+# o HTML não guarda nada, mas garantimos no-store nele.
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-store"
+
+[[headers]]
+  for = "/manifest.json"
+  [headers.values]
+    Cache-Control = "public, max-age=3600"
