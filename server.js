@@ -1,5 +1,11 @@
 /**
- * Chat Efêmero — servidor simples para Render Free
+ * Chat Efêmero — servidor SOZINHO no Render Free
+ *
+ * SEPARAÇÃO:
+ *  - A pasta public/ vai para o NETLIFY (é o site/PWA).
+ *  - ESTE arquivo vai sozinho para o RENDER (é só o servidor).
+ *  - O endereço do Render é colado em public/app.js, na constante
+ *    SERVER_URL. Este arquivo NÃO serve mais nenhum arquivo HTML/CSS/JS.
  *
  * REGRAS GARANTIDAS NO CÓDIGO (não só na promessa):
  *  1. Só texto. Nenhum arquivo, imagem ou áudio é aceito.
@@ -14,11 +20,12 @@
  *  6. Uma única conversa para todos. Sem salas, sem canais.
  *  7. Máximo 7 pessoas conectadas ao mesmo tempo. A 8ª é recusada
  *     até alguém sair e liberar a vaga.
+ *  8. Não há CRUD/REST de mensagens. A conversa é só WebSocket:
+ *     o cliente envia { type: 'message', text } e recebe o mesmo
+ *     formato de volta. Não há editar nem apagar mensagem depois.
  */
 
 const http = require('http');
-const fs = require('fs');
-const path = require('path');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 
@@ -66,43 +73,20 @@ function clearIfEmpty() {
   if (clients.size === 0) messages.length = 0;
 }
 
-// ---- Servidor HTTP: só serve os arquivos estáticos do PWA ----
-const PUBLIC_DIR = path.join(__dirname, 'public');
-const MIME = {
-  '.html': 'text/html; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-};
-
+// ---- HTTP mínimo: só / e /healthz, para o Render saber que está vivo ----
+// Não serve a pasta public/. Ela está no Netlify.
 const server = http.createServer((req, res) => {
-  // Sem cookies, sem rastreamento. Headers anti-cache para conteúdo dinâmico.
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
-
-  if (req.url === '/healthz') {
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, online: clients.size, max: MAX_USERS }));
-    return;
-  }
-
-  let filePath = req.url === '/' ? '/index.html' : decodeURIComponent(req.url.split('?')[0]);
-  filePath = path.normalize(path.join(PUBLIC_DIR, filePath));
-  if (!filePath.startsWith(PUBLIC_DIR)) {
-    res.writeHead(403); res.end(); return;
-  }
-  const ext = path.extname(filePath);
-  fs.readFile(filePath, (err, data) => {
-    if (err) {
-      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end('Não encontrado');
-      return;
-    }
-    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
-    res.end(data);
-  });
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify({
+    ok: true,
+    name: 'chat-efemero-server',
+    online: clients.size,
+    max: MAX_USERS,
+    note: 'Servidor só de WebSocket. O site (PWA) está no Netlify.',
+  }));
 });
 
 // ---- WebSocket: a conversa ao vivo, só em RAM ----
@@ -168,5 +152,5 @@ wss.on('connection', (ws) => {
 
 server.listen(PORT, () => {
   // Log mínimo, sem conteúdo de mensagem, sem IP, sem identificação.
-  console.log(`Chat Efêmero no ar na porta ${PORT} — máx. ${MAX_USERS} online, nada salvo.`);
+  console.log(`Chat Efêmero (servidor) no ar na porta ${PORT} — máx. ${MAX_USERS} online, nada salvo.`);
 });
