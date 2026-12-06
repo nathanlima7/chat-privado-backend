@@ -5,6 +5,9 @@
 #    Start Command: npm start
 # 4. Ou use este arquivo: New + > Blueprint > selecione o repositório.
 # O Render define a variável PORT automaticamente. Não defina outra.
+#
+# ALLOWED_ORIGINS: lista CSV de origens permitidas para o WebSocket.
+# Ajuste para o endereço real do Netlify depois do deploy.
 services:
   - type: web
     name: chat-efemero
@@ -14,4 +17,6 @@ services:
     startCommand: npm start
     healthCheckPath: /healthz
     autoDeploy: true
-
+    envVars:
+      - key: ALLOWED_ORIGINS
+        value: https://chat-efemero.netlify.app
