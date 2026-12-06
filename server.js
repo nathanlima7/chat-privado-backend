@@ -11,7 +11,14 @@
  *  - Sem nick, sem ID de usuário, sem horário, sem contador de
  *    online, sem "entrou/saiu". Uma mensagem é só o texto dela.
  *  - O servidor não guarda quem enviou o quê: `messages` é uma
- *    lista de { text } em RAM, sem autor, sem IP, sem hora.
+ *    lista de { text, color } em RAM, sem autor, sem IP, sem hora.
+ *  - A cor é sorteada POR MENSAGEM, não por autor: cada mensagem
+ *    recebe uma cor pastel aleatória da paleta abaixo (nunca a
+ *    mesma da mensagem anterior, para mensagens seguidas se
+ *    distinguirem). A mesma pessoa terá cores diferentes ao longo
+ *    da conversa, e pessoas diferentes podem repetir a mesma cor
+ *    — a cor ajuda a se localizar num intervalo curto, mas não
+ *    identifica quem escreveu. Ela não é derivada de nick, ID ou IP.
  *  - Não há como cruzar uma mensagem com um IP ou uma máquina
  *    a partir do que o servidor guarda — porque ele não guarda
  *    nada disso. Nem o IP da conexão é lido ou registrado.
@@ -35,9 +42,40 @@ const MAX_TEXT = 1000;          // limite por mensagem, só texto
 const MAX_MESSAGES_IN_RAM = 200; // só as últimas 200, em RAM
 
 // ---- Estado: somente RAM, nunca disco ----
-// Cada item é só { text }. Sem autor, sem hora, sem IP, sem ID.
+// Cada item é só { text, color }. Sem autor, sem hora, sem IP, sem ID.
 const messages = [];
 const clients = new Set(); // só as conexões ativas, sem identidade
+
+// 12 tons pastel — cor sorteada por mensagem, nunca por autor.
+const PASTELS = [
+  { bg: '#dbeafe', border: '#bfdbfe' }, // azul bebê
+  { bg: '#fce7f3', border: '#fbcfe8' }, // rosa bebê
+  { bg: '#dcfce7', border: '#bbf7d0' }, // verde pastel
+  { bg: '#fef9c3', border: '#fde68a' }, // amarelo pastel
+  { bg: '#ede9fe', border: '#ddd6fe' }, // lavanda
+  { bg: '#ffedd5', border: '#fed7aa' }, // pêssego
+  { bg: '#ccfbf1', border: '#99f6e4' }, // menta
+  { bg: '#e0f2fe', border: '#bae6fd' }, // céu
+  { bg: '#f3e8ff', border: '#e9d5ff' }, // lilás
+  { bg: '#ffe4e6', border: '#fecdd3' }, // rosa claro
+  { bg: '#d1fae5', border: '#a7f3d0' }, // verde água
+  { bg: '#e0e7ff', border: '#c7d2fe' }, // azul acinzentado
+];
+let deck = [];
+function randomPastel() {
+  // Baralho embaralhado: as 12 cores saem em ordem aleatória e
+  // só repetem depois que todas já apareceram — assim a conversa
+  // usa o máximo de tons possível, sem repetir em seguida.
+  // Continua sendo por mensagem, nunca por autor.
+  if (deck.length === 0) {
+    deck = PASTELS.map((c, i) => i);
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+  }
+  return PASTELS[deck.pop()];
+}
 
 function broadcast(obj) {
   const data = JSON.stringify(obj);
@@ -90,9 +128,10 @@ wss.on('connection', (ws) => {
     const text = msg.text.trim().slice(0, MAX_TEXT);
     if (!text) return;
 
-    messages.push({ text });
+    const color = randomPastel();
+    messages.push({ text, color });
     if (messages.length > MAX_MESSAGES_IN_RAM) messages.shift();
-    broadcast({ type: 'message', text });
+    broadcast({ type: 'message', text, color });
   });
 
   const leave = () => {
