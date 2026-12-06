@@ -14,3 +14,4 @@ services:
     startCommand: npm start
     healthCheckPath: /healthz
     autoDeploy: true
+
